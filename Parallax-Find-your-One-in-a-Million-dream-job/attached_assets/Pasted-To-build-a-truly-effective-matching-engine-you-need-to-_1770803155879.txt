@@ -1,0 +1,64 @@
+To build a truly effective matching engine, you need to look beyond just "finding the same words." If you only match keywords, a candidate who mentiones "Python" once in their hobbies would rank as high as a Senior Python Developer.
+Here are the critical variables you should include in your logic, followed by the technical blueprint for your Replit prototype.
+1. Variables to Consider (The "Human" Context)
+To make the score meaningful for a recruiter, incorporate these four pillars:
+Skill Proficiency & Recency: A skill used in a current role is more valuable than one used five years ago. Assign a decay factor to older roles.
+Role Seniority Alignment: Look for a match between the JD's level (e.g., "Senior") and the candidate’s history. A "Junior" candidate with all the right keywords is still a "Junior."
+Industry/Domain Experience: A "Project Manager" in Construction is very different from a "Project Manager" in Software. Matching the industry context reduces "false positives."
+Education & Certification Gating: Some roles have "Hard Requirements" (e.g., a Nursing License). These should act as Boolean Filters (Yes/No) rather than just a percentage.
+2. Technical Blueprint for Replit
+To build this in Replit, we will use Python with two powerful libraries: scikit-learn (for the math) and spacy (for the language logic).
+The Logic Architecture:
+Preprocessing: Clean the text (remove "the", "and", etc.) and "lemmatize" (turn "running" into "run").
+Vectorization: Convert text into a matrix of numbers using TF-IDF.
+Similarity Calculation: Use Cosine Similarity to get a base % match.
+Heuristic Overlays: Adjust the base score using weights for specific "Must-Have" keywords.
+The Implementation Code:
+python
+import pandas as pd
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+import re
+
+def clean_text(text):
+    text = text.lower()
+    text = re.sub(r'[^a-zA-Z0-9\s]', '', text)
+    return text
+
+def calculate_match(resume_text, job_description, must_have_skills):
+    # 1. Clean Data
+    clean_resume = clean_text(resume_text)
+    clean_jd = clean_text(job_description)
+    
+    # 2. Base Cosine Similarity (TF-IDF)
+    # This looks at the overall vocabulary match
+    vectorizer = TfidfVectorizer()
+    tfidf_matrix = vectorizer.fit_transform([clean_resume, clean_jd])
+    base_score = cosine_similarity(tfidf_matrix[0:1], tfidf_matrix[1:2])[0][0]
+    
+    # 3. Weighted "Must-Have" Skill Check
+    # We manually boost the score if critical skills are present
+    found_must_haves = [skill for skill in must_have_skills if skill.lower() in clean_resume]
+    must_have_score = len(found_must_haves) / len(must_have_skills) if must_have_skills else 0
+    
+    # 4. Final Weighted Calculation
+    # 60% weight on general context, 40% on specific must-have skills
+    final_score = (base_score * 0.6) + (must_have_score * 0.4)
+    
+    return round(final_score * 100, 2)
+
+# --- PROTOTYPE DATA ---
+jd = "We are looking for a Senior Python Developer with experience in Django and AWS."
+resume = "Experienced Software Engineer proficient in Python and Django. Worked on cloud deployments."
+critical_skills = ["Python", "Django", "AWS"]
+
+match_percentage = calculate_match(resume, jd, critical_skills)
+print(f"Match Score: {match_percentage}%")
+Use code with caution.
+
+3. Why this works for a Prototype
+TF-IDF: It automatically ignores common words like "team player" if everyone says it, but prioritizes unique words like "Kubernetes."
+Cosine Similarity: It measures the "distance" between the two documents conceptually.
+The Multiplier: By adding the must_have_skills logic, you ensure that if the JD requires "Python" and it’s missing, the score drops significantly even if the rest of the resume is well-written.
+Next Step
+You can paste the code block above directly into a Python Repl on Replit.

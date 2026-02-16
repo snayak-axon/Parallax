@@ -1,0 +1,89 @@
+To design a matching engine that mirrors modern Applicant Tracking Systems (ATS), you must move beyond simple keyword counting and implement Contextual Extraction and Multi-Factor Scoring. Modern systems like Taleo or Workday prioritize not just if a skill is present, but where it appears and for how long. 
+1. Key Variables in Modern ATS Logic
+Modern ATS algorithms typically weigh the following variables to calculate a final "Fit Score": 
+Semantic Matching: Uses NLP to recognize synonyms (e.g., "CRM" = "Customer Relationship Management") so candidates aren't penalized for phrasing.
+Skill Context & Placement: Skills listed within "Work Experience" are weighted more heavily than those just appearing in a "Skills" sidebar.
+Recency & Duration: A skill used for 5 years in a current role is scored higher than a skill used for 1 year five years ago.
+Role Seniority Alignment: The system extracts job titles to ensure a "Senior" role isn't matched with a "Junior" profile, regardless of keyword overlap.
+Hard Requirements (Knockout Questions): Certifications or degrees often act as binary filters (pass/fail). 
+2. The Replit Prototype Logic
+This Python logic uses dateutil to calculate experience duration and spacy for entity extraction, mirroring the structured data creation used by enterprise ATS platforms. 
+Instructions for Replit:
+Create a new Python Repl.
+In the Secrets or Shell, run: pip install spacy python-dateutil
+Run: python -m spacy download en_core_web_sm
+python
+import spacy
+from datetime import datetime
+from dateutil import relativedelta
+
+# Load NLP model for entity extraction
+nlp = spacy.load("en_core_web_sm")
+
+def calculate_years(start_date_str, end_date_str="Present"):
+    """Calculates duration between two dates."""
+    fmt = "%m/%Y"
+    start = datetime.strptime(start_date_str, fmt)
+    end = datetime.now() if end_date_str == "Present" else datetime.strptime(end_date_str, fmt)
+    return relativedelta.relativedelta(end, start).years
+
+def ats_matching_logic(resume_data, jd_requirements):
+    """
+    Advanced matching logic based on Modern ATS variables:
+    1. Mandatory 'Knockout' filters (Education/Certs)
+    2. Years of Experience (YoE) weighting
+    3. Contextual Skill Matching
+    """
+    score = 0
+    max_score = 100
+    
+    # 1. KNOCKOUT FILTER: Education (Binary 20% of score)
+    if jd_requirements['min_education'].lower() in resume_data['education'].lower():
+        score += 20
+        
+    # 2. EXPERIENCE DURATION (30% of score)
+    total_yoe = sum(calculate_years(job['start'], job['end']) for job in resume_data['work_history'])
+    if total_yoe >= jd_requirements['min_yoe']:
+        score += 30
+    elif total_yoe > 0:
+        score += (total_yoe / jd_requirements['min_yoe']) * 30
+
+    # 3. CONTEXTUAL SKILLS (50% of score)
+    # Higher weight if skill is in 'work_history' vs just 'skills_list'
+    found_skills = 0
+    for skill in jd_requirements['hard_skills']:
+        # Check Work History (High Weight)
+        if any(skill.lower() in job['description'].lower() for job in resume_data['work_history']):
+            found_skills += 1.0 
+        # Check Skills List (Low Weight)
+        elif skill.lower() in resume_data['skills_list'].lower():
+            found_skills += 0.5
+            
+    skill_score = (found_skills / len(jd_requirements['hard_skills'])) * 50
+    score += skill_score
+
+    return min(score, max_score)
+
+# --- PROTOTYPE DATA INPUTS ---
+job_desc = {
+    "min_education": "Bachelor",
+    "min_yoe": 5,
+    "hard_skills": ["Python", "AWS", "SQL"]
+}
+
+candidate_resume = {
+    "education": "Bachelor of Science",
+    "skills_list": "Python, AWS, SQL, Java",
+    "work_history": [
+        {"title": "Senior Dev", "start": "01/2020", "end": "Present", "description": "Used Python and AWS daily."},
+        {"title": "Junior Dev", "start": "01/2018", "end": "12/2019", "description": "Worked with SQL databases."}
+    ]
+}
+
+final_match = ats_matching_logic(candidate_resume, job_desc)
+print(f"ATS Match Score: {final_match}%")
+Use code with caution.
+
+3. Implementation Advice
+Thresholding: Most ATS systems consider a 70-80% match as "highly qualified". Do not aim for 100%, as it often indicates "keyword stuffing" which modern AI can flag as a negative signal.
+Parsing Accuracy: The biggest failure point is parsing. Use libraries like PyMuPDF to ensure you are reading the text correctly from PDFs before sending it to the logic.

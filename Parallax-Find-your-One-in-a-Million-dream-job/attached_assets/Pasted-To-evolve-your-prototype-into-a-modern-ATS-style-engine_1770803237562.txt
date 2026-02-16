@@ -1,0 +1,68 @@
+To evolve your prototype into a modern ATS-style engine, we will integrate Semantic Matching using NLTK's WordNet. Modern systems use this to ensure a candidate who lists "Software Developer" isn't penalized when the job description asks for a "Computer Programmer". 
+1. How Modern ATS Use Synonyms
+Modern algorithms don't just look for exact string matches; they expand their search query to include "Synsets" (synonym sets). 
+Expansion: If the job asks for "Management," the system also looks for "Direction," "Supervision," and "Administration".
+Similarity Scoring: They often use Path Similarity, which measures how "close" two words are in a hierarchical tree (e.g., "Cat" and "Dog" are closer than "Cat" and "Phone"). 
+2. Enhanced Replit Prototype
+This code adds a get_synonyms function that automatically expands your "Must-Have" list to include related terms from the WordNet database. 
+Replit Setup:
+In your shell, run: pip install nltk spacy then python -m spacy download en_core_web_sm.
+python
+import nltk
+from nltk.corpus import wordnet as wn
+import spacy
+
+# Essential downloads for Replit
+nltk.download('wordnet')
+nlp = spacy.load("en_core_web_sm")
+
+def get_synonyms(word):
+    """Fetches a set of unique synonyms for a given word using WordNet."""
+    synonyms = {word.lower()}
+    for synset in wn.synsets(word):
+        for lemma in synset.lemmas():
+            # Replace underscores with spaces for natural matching (e.g., 'software_engineer')
+            synonyms.add(lemma.name().replace('_', ' ').lower())
+    return synonyms
+
+def advanced_ats_match(resume_text, job_reqs):
+    resume_doc = nlp(resume_text.lower())
+    resume_tokens = [token.text for token in resume_doc]
+    
+    score = 0
+    total_weight = len(job_reqs['must_haves'])
+    
+    print("--- Semantic Match Audit ---")
+    for skill in job_reqs['must_haves']:
+        # Expand the skill into all its known synonyms
+        synonym_set = get_synonyms(skill)
+        
+        # Check if ANY of those synonyms appear in the resume
+        match_found = any(syn in resume_text.lower() for syn in synonym_set)
+        
+        if match_found:
+            score += 1
+            print(f"✅ Match Found for '{skill}' (via synonyms: {list(synonym_set)[:3]}...)")
+        else:
+            print(f"❌ No Match for '{skill}'")
+
+    final_percentage = (score / total_weight) * 100
+    return round(final_percentage, 2)
+
+# --- PROTOTYPE DATA ---
+jd_requirements = {
+    "must_haves": ["Programmer", "Lead", "AWS"]
+}
+
+# Notice this resume uses 'Developer' and 'Manager' instead of the exact JD terms
+candidate_resume = "Experienced Software Developer and Team Manager. Deep expertise in AWS cloud."
+
+match_result = advanced_ats_match(candidate_resume, jd_requirements)
+print(f"\nFinal Semantic Match Score: {match_result}%")
+Use code with caution.
+
+3. Key Technical Variables to Consider
+Beyond synonyms, professional-grade systems focus on:
+Normalization: Use the NLTK WordNet Lemmatizer to turn "Developing," "Developed," and "Developer" into the root "Develop" before matching.
+Part-of-Speech (POS) Tagging: Advanced logic ensures that "Lead" (the job title) is matched, but "Lead" (the metal) is ignored based on the surrounding sentence structure.
+Distance Metrics: Use wup_similarity (Wu-Palmer Similarity) to give partial credit for "related" but non-identical skills. 
